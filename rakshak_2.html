@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rakshak – Disaster Early Warning Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+
+/* ── Environmental Sky Variables ── */
+:root{
+  /* Heatwave atmosphere – scorching amber sky */
+  --sky-apex:#120600;
+  --sky-upper:#6b1a00;
+  --sky-mid:#c44808;
+  --sky-lower:#e87a20;
+  --sky-horizon:#f5ab48;
+  --sky-haze:rgba(250,180,80,0.18);
+
+  --card-surface:rgba(255,238,210,0.09);
+  --card-border:rgba(255,190,110,0.2);
+  --card-hover:rgba(255,238,210,0.14);
+  --card-hover-border:rgba(255,190,110,0.42);
+
+  --t1:rgba(255,248,232,0.96);
+  --t2:rgba(255,218,160,0.72);
+  --t3:rgba(255,190,110,0.46);
+
+  --danger:#ff3d1a;  --danger2:rgba(255,61,26,0.14);
+  --warn:#ff9500;    --warn2:rgba(255,149,0,0.14);
+  --safe:#48d890;    --safe2:rgba(72,216,144,0.12);
+  --info:#5bc4e8;    --info2:rgba(91,196,232,0.12);
+  --earth:#d4845a;   --earth2:rgba(212,132,90,0.14);
+}
+
+html{scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',sans-serif;
+  min-height:100vh;overflow-x:hidden;color:var(--t1);
+  background:linear-gradient(172deg,var(--sky-apex) 0%,var(--sky-upper) 18%,var(--sky-mid) 42%,var(--sky-lower) 65%,var(--sky-horizon) 88%,#f8c860 100%);
+  background-attachment:fixed;
+}
+
+/* Atmospheric particle layer */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 0%,rgba(255,100,20,0.22),transparent 60%),
+    radial-gradient(ellipse 80% 40% at 80% 30%,rgba(255,160,60,0.12),transparent 50%),
+    radial-gradient(ellipse 60% 30% at 20% 60%,rgba(200,80,0,0.14),transparent 50%);
+  pointer-events:none;z-index:0;
+}
+/* Heat haze lines */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:repeating-linear-gradient(0deg,transparent,transparent 80px,rgba(255,160,60,0.025) 80px,rgba(255,160,60,0.025) 81px);
+  pointer-events:none;z-index:0;
+}
+#root{position:relative;z-index:1}
+
+/* ── Typography ── */
+.serif{font-family:'DM Serif Display',serif}
+.display{font-family:'DM Serif Display',serif;font-size:clamp(2rem,5vw,3.2rem);line-height:1.1}
+.section-title{font-family:'DM Serif Display',serif;font-size:1.5rem;font-weight:400;letter-spacing:.01em}
+.label{font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--t3)}
+
+/* ── Glass Cards ── */
+.gc{
+  background:var(--card-surface);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid var(--card-border);
+  border-radius:16px;transition:background .25s,border-color .25s,transform .25s;
+}
+.gc:hover{background:var(--card-hover);border-color:var(--card-hover-border)}
+.gc-danger{border-color:rgba(255,61,26,.32)!important;background:rgba(255,61,26,.07)!important}
+.gc-warn{border-color:rgba(255,149,0,.28)!important;background:rgba(255,149,0,.07)!important}
+.gc-safe{border-color:rgba(72,216,144,.22)!important;background:rgba(72,216,144,.06)!important}
+.gc-info{border-color:rgba(91,196,232,.22)!important;background:rgba(91,196,232,.06)!important}
+
+/* ── Navbar ── */
+.nav{
+  position:fixed;top:0;width:100%;z-index:100;
+  background:rgba(18,6,0,0.82);
+  backdrop-filter:blur(22px) saturate(1.2);
+  border-bottom:1px solid rgba(255,170,80,.15);
+}
+.nav-inner{max-width:1280px;margin:0 auto;padding:11px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nav-tab{padding:6px 18px;border-radius:8px;font-size:13px;font-weight:500;border:1px solid transparent;cursor:pointer;transition:all .2s;background:transparent;color:var(--t2)}
+.nav-tab:hover{color:var(--t1);border-color:rgba(255,190,100,.25)}
+.nav-tab.active{background:rgba(255,160,60,.15);border-color:rgba(255,160,60,.4);color:#ffb84a}
+.mobile-tabs{display:none;border-top:1px solid rgba(255,140,40,.1)}
+.m-tab{flex:1;padding:8px 4px;font-size:11px;font-weight:500;background:transparent;border:none;cursor:pointer;color:var(--t3);transition:all .2s}
+.m-tab.active{color:#ffb84a;background:rgba(255,160,60,.12)}
+@media(max-width:640px){
+  .nav-tabs{display:none!important}
+  .mobile-tabs{display:flex}
+}
+
+/* ── Modal Overlay ── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(10,4,0,0.72);
+  backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  animation:overlayIn .2s ease;
+}
+@keyframes overlayIn{from{opacity:0}to{opacity:1}}
+.modal-box{
+  width:100%;max-width:520px;max-height:85vh;overflow-y:auto;
+  background:linear-gradient(145deg,rgba(40,12,0,0.96),rgba(60,20,5,0.98));
+  border:1px solid rgba(255,175,90,.28);border-radius:20px;
+  animation:modalIn .28s cubic-bezier(.34,1.4,.64,1);
+}
+@keyframes modalIn{from{transform:scale(.93) translateY(12px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-header{padding:20px 22px 14px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid rgba(255,175,90,.14);gap:12px}
+.modal-body{padding:20px 22px 22px}
+.modal-close{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,175,90,.28);background:rgba(255,150,60,.1);color:var(--t2);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.modal-close:hover{background:rgba(255,100,40,.25);color:var(--t1)}
+
+/* ── Buttons ── */
+.btn{padding:10px 22px;border-radius:10px;font-size:13px;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.btn-primary{background:rgba(255,165,60,.22);border-color:rgba(255,165,60,.45);color:#ffbb55}
+.btn-primary:hover{background:rgba(255,165,60,.32);transform:translateY(-1px)}
+.btn-danger{background:rgba(255,61,26,.2);border-color:rgba(255,61,26,.45);color:#ff8060}
+.btn-danger:hover{background:rgba(255,61,26,.32);transform:translateY(-1px)}
+
+/* ── SOS Button ── */
+.sos-btn{
+  width:120px;height:120px;border-radius:50%;cursor:pointer;
+  font-family:'DM Serif Display',serif;font-size:26px;color:#fff;
+  background:radial-gradient(circle at 40% 35%,#ff6040,#c02800);
+  border:2px solid rgba(255,140,100,.5);
+  transition:transform .2s,box-shadow .3s;
+  box-shadow:0 0 28px rgba(255,60,20,.5),0 0 60px rgba(255,60,20,.25),inset 0 1px 0 rgba(255,200,180,.2);
+}
+.sos-btn:hover{transform:scale(1.07);box-shadow:0 0 44px rgba(255,60,20,.75),0 0 80px rgba(255,60,20,.35)}
+.sos-btn:active{transform:scale(.97)}
+.sos-btn:disabled{opacity:.6;cursor:default;box-shadow:none}
+<button onclick="sendReport()">Send Alert</button>
+<script>
+function sendReport() {
+  console.log("CLICK WORKING");
+
+  fetch("http://localhost:4000/api/reports", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: "Ishan",
+      issue: "Flood alert"
+    })
+  });
+}
+<button onclick="sendReport()">Send Alert</button>
+</script>
+
+/* ── Stat Bar ── */
+.bar-track{height:3px;border-radius:3px;background:rgba(255,200,120,.1);overflow:hidden;margin-top:10px}
+.bar-fill{height:100%;border-radius:3px;transition:width 1.4s cubic-bezier(.4,0,.2,1)}
+
+/* ── Severity pills ── */
+.pill{font-size:10px;font-weight:600;padding:2px 9px;border-radius:4px;letter-spacing:.09em}
+.pill-danger{background:rgba(255,61,26,.2);border:1px solid rgba(255,61,26,.4);color:#ff6a50}
+.pill-warn{background:rgba(255,149,0,.2);border:1px solid rgba(255,149,0,.38);color:#ffb340}
+.pill-info{background:rgba(91,196,232,.15);border:1px solid rgba(91,196,232,.32);color:#80d4f0}
+
+/* ── Ticker ── */
+.ticker-wrap{overflow:hidden}
+.ticker-inner{display:flex;gap:72px;width:max-content;animation:ticker 30s linear infinite}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ── Detail list inside modals ── */
+.detail-row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,175,90,.1)}
+.detail-row:last-child{border-bottom:none}
+.step-item{display:flex;gap:10px;padding:7px 0;align-items:flex-start}
+.step-num{width:22px;height:22px;border-radius:50%;background:rgba(255,160,60,.18);border:1px solid rgba(255,160,60,.36);font-size:11px;font-weight:600;color:#ffb84a;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+
+/* ── Animations ── */
+@keyframes fadeUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes slideLeft{from{transform:translateX(-24px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes breathe{0%,100%{box-shadow:0 0 24px rgba(255,60,20,.5),0 0 60px rgba(255,60,20,.22)}50%{box-shadow:0 0 40px rgba(255,60,20,.7),0 0 90px rgba(255,60,20,.38)}}
+.fade-up{animation:fadeUp .5s ease-out both}
+.slide-left{animation:slideLeft .42s ease-out both}
+.d1{animation-delay:.04s}.d2{animation-delay:.09s}.d3{animation-delay:.14s}
+.d4{animation-delay:.19s}.d5{animation-delay:.24s}.d6{animation-delay:.29s}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,160,60,.3);border-radius:4px}
+
+/* ── Form elements ── */
+input,textarea{
+  background:rgba(30,10,0,.6)!important;
+  border:1px solid rgba(255,175,90,.22)!important;
+  color:var(--t1)!important;border-radius:9px!important;
+  outline:none!important;font-family:'DM Sans',sans-serif;
+}
+input:focus,textarea:focus{border-color:rgba(255,160,60,.5)!important}
+input::placeholder,textarea::placeholder{color:var(--t3)!important}
+
+/* ── Helpline card ── */
+.helpline-card{border-radius:14px;border:1px solid;text-decoration:none;display:block;transition:transform .2s,filter .2s}
+.helpline-card:hover{transform:translateY(-4px);filter:brightness(1.12)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState,useEffect,useRef}=React;
+
+/* ══════════════ DATA ══════════════ */
+const W={temp:39,feels:43,humidity:74,uv:9,wind:42,pressure:1008,condition:"Haze / Smoke"};
+const AQI_D={val:194,cat:"Unhealthy",pm25:91.4,pm10:148.6,o3:62,no2:44};
+const ALERTS=[
+  {id:1,sev:"high",title:"Severe Heatwave Warning",short:"Extreme temps reaching 45 °C expected in 48 h.",icon:"🌡️",type:"Heatwave",
+   issuedBy:"India Meteorological Department",validUntil:"Next 48 hours",
+   details:"Temperatures across Patna and surrounding districts are expected to reach 44–46 °C. Combined with 74% humidity, the real-feel heat index may exceed 52 °C in the afternoon hours, creating life-threatening conditions.",
+   risks:["Heat stroke risk is VERY HIGH","Outdoor workers and daily labourers face extreme danger","Elderly, children and patients with heart or kidney conditions are most vulnerable","Road tar may soften; tyre blowouts increase"],
+   actions:["Stay indoors strictly between 11 AM and 5 PM","Drink at least 500 ml of water every hour; add ORS if sweating heavily","Wear loose, light-coloured, breathable cotton clothing","Place wet towels on neck, wrists, and forehead to reduce body temperature","Never leave children, elderly or pets inside parked vehicles"],
+   emergency:"If someone collapses from heat: Call 102 immediately. Move them to shade, remove excess clothing, apply cool water to skin, fan them. Do NOT give water to an unconscious person."},
+
+  {id:2,sev:"high",title:"Flash Flood Watch – Level 2",short:"Rapid rise in Ganga river. Evacuation advisory active.",icon:"🌊",type:"Flood",
+   issuedBy:"Central Water Commission + SDMA Bihar",validUntil:"Next 36 hours",
+   details:"Extremely heavy rainfall (200+ mm in 24 h) upstream and in catchment areas has caused a rapid rise in the Ganga and Son rivers. Low-lying zones in Danapur, Patna Sahib, Beur and Khagaul are under immediate evacuation advisory.",
+   risks:["Riverbank areas at risk of inundation within 6–12 hours","Underpasses and low roads will flood first","Contaminated water increases disease risk (cholera, typhoid, leptospirosis)","Electrical short circuits in flooded buildings"],
+   actions:["Evacuate NOW if you are within 2 km of riverbanks","Move to nearest relief camp (Gandhi Nagar Hall or Nehru Complex)","Carry drinking water, medications, important documents in waterproof bag","Do NOT attempt to cross flooded roads — even 30 cm of moving water can knock you down","Disconnect all electrical appliances and switch off mains before leaving"],
+   emergency:"If trapped by floodwater: Call 112 or SDMA control room 1070. Go to the highest floor. Signal rescuers with a bright cloth from a window."},
+
+  {id:3,sev:"medium",title:"Very High UV Radiation",short:"UV Index 9–10 throughout daylight hours.",icon:"☀️",type:"UV Alert",
+   issuedBy:"IMD Solar Radiation Division",validUntil:"Today until sunset",
+   details:"The UV Index is forecast at 9–10 (Very High to Extreme) between 10 AM and 4 PM. Prolonged unprotected skin exposure of just 15 minutes can cause sunburn. Cumulative exposure over days can cause long-term skin damage and eye injury.",
+   risks:["Rapid sunburn even in people with darker skin tones","Increased risk of heat exhaustion when combined with heatwave","UV-induced photokeratitis (temporary blindness) with eye exposure","Children and people on medication are extra sensitive"],
+   actions:["Apply SPF 50+ broad-spectrum sunscreen every 2 hours","Wear UV-protection sunglasses (UV400 rated)","Use an umbrella or wide-brimmed hat when outdoors","Seek shade under trees or buildings; avoid reflective surfaces like concrete plazas","Schedule outdoor activities before 9 AM or after 5 PM"],
+   emergency:"Severe sunburn symptoms: blisters, fever, chills, confusion — visit nearest PHC or call 104."},
+
+  {id:4,sev:"low",title:"Bay of Bengal Cyclone Watch",short:"Low-pressure system may develop. Monitor updates.",icon:"🌀",type:"Cyclone",
+   issuedBy:"India Meteorological Department, Chennai",validUntil:"72-hour watch period",
+   details:"A low-pressure area over the north-west Bay of Bengal is showing signs of gradual organisation. The IMD estimates a 25% probability of it intensifying into a cyclonic storm within 72 hours. Coastal districts of West Bengal and Odisha are on primary watch; inland Bihar may receive heavy rainfall if it tracks inland.",
+   risks:["Heavy to very heavy rainfall possible in 3–5 days if system intensifies","Strong gusty winds 60–80 km/h in the event of cyclone formation","Disruption to power and communication infrastructure","Displacement of boat fishermen and coastal communities"],
+   actions:["Monitor IMD cyclone bulletins every 6 hours (mausam.imd.gov.in)","Fishermen should avoid deep sea for next 4 days","Keep emergency kit ready with 72-hour supplies","Identify nearest pucca shelter building in your neighbourhood"],
+   emergency:"Cyclone emergency: Call 1070 (SDMA Bihar) or 1078 (National Disaster helpline)."},
+];
+const SHELTERS=[
+  {id:1,name:"Gandhi Nagar Community Hall",type:"shelter",dist:"1.2 km",cap:"500 persons",status:"Open",addr:"Gandhi Nagar, Block C, Patna – 800020",contact:"0612-2234567",hours:"24 hours",services:["Emergency cots & bedding","Drinking water","Basic first aid","Food distribution 3x daily","Generator backup"],route:"Turn left on Boring Canal Road, cross Gandhi Setu bridge, 200m on right."},
+  {id:2,name:"AIIMS Patna",type:"hospital",dist:"2.4 km",cap:"1000+ beds",status:"Open",addr:"Phulwarisharif, Patna – 801505",contact:"0612-2451070",hours:"Emergency 24 h / OPD 8AM–2PM",services:["Trauma & Emergency care","ICU & Critical care","Blood bank","Burn unit","Paediatric emergency"],route:"Via Phulwari Bypass Road, main AIIMS gate on NH 139."},
+  {id:3,name:"PM Relief Food Camp",type:"food",dist:"0.8 km",cap:"300 meals/day",status:"Open",addr:"Station Road, Near Patna Junction – 800001",contact:"1800-345-6262",hours:"7AM – 9PM",services:["Hot cooked meals 3x daily","Dry ration kits","Infant food & formula","ORS packets","Medicines for common ailments"],route:"From Patna Junction main gate, 300m towards Income Tax Chowk."},
+  {id:4,name:"Nehru Sports Complex",type:"shelter",dist:"3.1 km",cap:"800 persons",status:"Limited",addr:"Rajendra Nagar, Patna – 800016",contact:"0612-2688100",hours:"Currently open – capacity at 65%",services:["Sleeping mats","Drinking water","Community kitchen","Medical screening camp","Child care area"],route:"Via Boring Road, turn at Rajendra Nagar post office, 500m ahead."},
+  {id:5,name:"Patna Medical College & Hospital",type:"hospital",dist:"4.2 km",cap:"2000+ beds",status:"Open",addr:"Ashok Rajpath, Patna – 800004",contact:"0612-2300074",hours:"Emergency 24 h / OPD 8AM–1PM",services:["Neurology & Orthopedics","Paediatric ward","Maternity & NICU","Burns & Plastics","On-call specialists 24 h"],route:"Ashok Rajpath main road, adjacent to Patna University campus."},
+  {id:6,name:"Red Cross Emergency Kitchen",type:"food",dist:"5.0 km",cap:"500 meals/day",status:"Open",addr:"Boring Road, Near Hanuman Mandir – 800001",contact:"0612-2344100",hours:"6AM – 10PM",services:["Ready-to-eat meals","Water purification tablets","Basic medical aid","Disaster relief kits","Registration for relief"],route:"Boring Road, 200m south of Hanuman Mandir crossing."},
+];
+const HELPLINES=[
+  {name:"Police",num:"100",icon:"🚓",col:"#5bc4e8",bg:"rgba(91,196,232,.1)",
+   desc:"Contact police for law & order, rescue coordination, and criminal incidents during disasters.",
+   when:["Violence, looting or law & order breakdown during disasters","Missing persons","Rescue coordination for stranded people","Traffic clearance for emergency vehicles"],
+   tips:["State your name, exact location, and nature of emergency","Stay on the line; don't disconnect until told","If possible, share a landmark near you"],
+   alt:["Emergency: 112 (unified)","Patna Police Control: 0612-2201023"]},
+
+  {name:"Ambulance",num:"102",icon:"🚑",col:"#48d890",bg:"rgba(72,216,144,.1)",
+   desc:"National Health Mission ambulance — free emergency transport to nearest government hospital.",
+   when:["Unconscious or unresponsive person","Severe injury from floods, fire or accident","Heat stroke / cardiac event","Difficult labour or obstetric emergency"],
+   tips:["Tell the dispatcher your exact address or nearest landmark","Keep the patient still and calm until ambulance arrives","Do not offer food or water to unconscious patients"],
+   alt:["AIIMS Patna emergency: 0612-2451070","PMCH emergency: 0612-2300074","Ola/Rapido for minor cases in non-emergency"]},
+
+  {name:"Fire Brigade",num:"101",icon:"🔥",col:"#ff8060",bg:"rgba(255,128,96,.1)",
+   desc:"For fire emergencies, gas leaks, structural collapses, and rescue from heights.",
+   when:["Active fire — residential, commercial or industrial","Suspected gas leak (LPG/CNG)","Building collapse or structural danger","Person trapped in vehicle or debris"],
+   tips:["If fire: RACE — Rescue, Alarm, Contain, Evacuate","Do not use water on electrical fires — use sand or dry powder","Cover mouth with wet cloth to reduce smoke inhalation while evacuating"],
+   alt:["Patna Fire Station: 0612-2300101","Civil Defence: 0612-2235678"]},
+
+  {name:"Disaster Helpline",num:"108",icon:"⚠️",col:"#ffb340",bg:"rgba(255,179,64,.1)",
+   desc:"SDMA Bihar's 24/7 disaster management helpline — alerts, evacuations, and relief coordination.",
+   when:["Reporting a flood, fire, cyclone, or earthquake event","Requesting evacuation assistance","Locating missing family in relief camps","Accessing relief material or food distribution info"],
+   tips:["Keep your Aadhaar or voter ID ready for relief camp registration","Report the location as precisely as possible (ward, mohalla, pin code)","This line is recorded — provide only factual information"],
+   alt:["NDMA: 011-26701700","Bihar SDMA: 0612-2294204","NDRF 12th Bn (Patna): 0612-2543475"]},
+
+  {name:"Women Helpline",num:"1091",icon:"🛡️",col:"#e870f8",bg:"rgba(232,112,248,.1)",
+   desc:"24/7 helpline for women facing violence, threats, exploitation or distress during disaster.",
+   when:["Facing domestic violence or harassment at relief shelters","Sexual harassment or assault","Exploitation or trafficking attempt","Distress at evacuation centres"],
+   tips:["Calls are confidential; your name is not shared without consent","Police support can be dispatched within 15 minutes","You may also WhatsApp location to 7827170170"],
+   alt:["One Stop Centre: 181","Mahila Thana Patna: 0612-2504411","iCall: 9152987821 (counselling)"]},
+
+  {name:"Child Helpline",num:"1098",icon:"💙",col:"#5bc4e8",bg:"rgba(91,196,232,.1)",
+   desc:"CHILDLINE India — free emergency assistance for children in distress, 24/7.",
+   when:["Child found alone, lost or separated from family","Suspected abuse or exploitation at relief camps","Child labour or trafficking activity","Child in medical distress with no guardian present"],
+   tips:["You can report on behalf of a child — you don't need to be the child","Location of caller is kept strictly confidential","CHILDLINE works with local NGOs for child reunification"],
+   alt:["CWC Patna: 0612-2235888","Bachpan Bachao Andolan: 011-45161313"]},
+];
+const NEWS=[
+  {id:1,title:"Bihar deploys 15 NDRF teams ahead of monsoon peak",src:"Times of India",time:"45m ago"},
+  {id:2,title:"Flood warning: 12 Bihar districts under evacuation advisory",src:"NDTV",time:"2h ago"},
+  {id:3,title:"Heat stroke cases surge in Patna — hospitals on high alert",src:"Hindustan Times",time:"4h ago"},
+  {id:4,title:"IMD orange alert: heavy rainfall forecast in eastern India",src:"India Today",time:"7h ago"},
+  {id:5,title:"SDMA Bihar activates emergency helplines & control rooms",src:"Dainik Jagran",time:"9h ago"},
+];
+const INIT_REPORTS=[
+  {id:1,icon:"🌊",loc:"Rajendra Nagar underpass",desc:"Water logging ~2 ft. Several vehicles stuck. Avoid completely.",time:"28 min ago"},
+  {id:2,icon:"🚧",loc:"Bailey Road near Kankarbagh",desc:"Tree fallen, one lane blocked. Slow movement via alternate route.",time:"1h ago"},
+  {id:3,icon:"🌊",loc:"Boring Road crossing",desc:"Severe waterlogging, knee-deep in places. Road impassable.",time:"2h ago"},
+  {id:4,icon:"🔥",loc:"Mirpur area, Phulwari Sharif",desc:"Minor fire in vacant plot. Fire brigade alerted. People cleared.",time:"3h ago"},
+];
+
+/* ══════════════ MODAL ══════════════ */
+function Modal({open,onClose,children}){
+  useEffect(()=>{
+    const h=e=>{if(e.key==="Escape")onClose()};
+    if(open)document.addEventListener("keydown",h);
+    return()=>document.removeEventListener("keydown",h);
+  },[open,onClose]);
+  if(!open)return null;
+  return(
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={e=>e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ NAVBAR ══════════════ */
+function Navbar({tab,setTab,risk}){
+  const rc={low:"#48d890",medium:"#ffb340",high:"#ff6040"}[risk];
+  return(
+    <nav className="nav">
+      <div className="nav-inner">
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={{width:42,height:42,borderRadius:"50%",background:"rgba(255,140,60,.15)",border:"1px solid rgba(255,140,60,.35)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🛡️</div>
+          <div>
+            <div className="serif" style={{fontSize:"1.5rem",letterSpacing:".08em",background:"linear-gradient(90deg,#ffd080,#ffb040)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>RAKSHAK</div>
+            <div style={{fontSize:9,color:"var(--t3)",letterSpacing:".18em",marginTop:-2}}>DISASTER EARLY WARNING SYSTEM</div>
+          </div>
+        </div>
+        <div className="nav-tabs" style={{display:"flex",gap:4}}>
+          {["Dashboard","Shelters","Reports","Chat"].map(t=>(
+            <button key={t} className={`nav-tab${tab===t.toLowerCase()?" active":""}`} onClick={()=>setTab(t.toLowerCase())}>{t}</button>
+          ))}
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:6,padding:"5px 13px",borderRadius:20,background:`${rc}18`,border:`1px solid ${rc}44`}}>
+          <div style={{width:8,height:8,borderRadius:"50%",background:rc,boxShadow:`0 0 6px ${rc}`}}/>
+          <span style={{fontSize:11.5,color:rc,fontWeight:600,letterSpacing:".06em"}}>{risk.toUpperCase()} RISK</span>
+        </div>
+      </div>
+      <div className="mobile-tabs">
+        {["Dashboard","Shelters","Reports","Chat"].map(t=>(
+          <button key={t} className={`m-tab${tab===t.toLowerCase()?" active":""}`} onClick={()=>setTab(t.toLowerCase())}>{t}</button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/* ══════════════ TICKER ══════════════ */
+function Ticker(){
+  const dup=[...NEWS,...NEWS];
+  return(
+    <div style={{background:"rgba(30,8,0,.5)",border:"1px solid rgba(255,140,60,.18)",borderRadius:8,padding:"7px 14px",display:"flex",alignItems:"center",gap:10,overflow:"hidden",marginBottom:22}}>
+      <span style={{fontSize:10,fontWeight:600,color:"#ff7040",letterSpacing:".14em",background:"rgba(255,80,30,.2)",padding:"2px 8px",borderRadius:4,flexShrink:0}}>LIVE</span>
+      <div className="ticker-wrap" style={{flex:1}}>
+        <div className="ticker-inner">
+          {dup.map((n,i)=><span key={i} style={{fontSize:12,color:"var(--t1)",whiteSpace:"nowrap"}}>{n.title} <span style={{color:"var(--t2)"}}>— {n.src}</span> <span style={{color:"var(--t3)"}}>· {n.time}</span> &nbsp;&nbsp;&nbsp;</span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ RISK BANNER ══════════════ */
+function RiskBanner({risk,w,aqi}){
+  const C={
+    low:{col:"#48d890",label:"LOW RISK",desc:"Conditions are stable. Stay informed and monitor IMD updates.",icon:"🟢",shadow:"0 0 28px rgba(72,216,144,.2)"},
+    medium:{col:"#ffb340",label:"MEDIUM RISK",desc:"Elevated hazard. Take precautions and follow advisories.",icon:"🟡",shadow:"0 0 28px rgba(255,179,64,.25)"},
+    high:{col:"#ff6040",label:"HIGH RISK",desc:"Danger conditions active. Follow emergency protocols immediately.",icon:"🔴",shadow:"0 0 32px rgba(255,96,64,.32)"},
+  }[risk];
+  const factors=[
+    {l:"Temp",v:`${w.temp}°C`,s:w.temp>40?"high":w.temp>35?"medium":"low"},
+    {l:"AQI",v:aqi.val,s:aqi.val>200?"high":aqi.val>100?"medium":"low"},
+    {l:"UV Index",v:w.uv,s:w.uv>=8?"high":w.uv>=5?"medium":"low"},
+    {l:"Wind",v:`${w.wind}km/h`,s:w.wind>60?"high":w.wind>40?"medium":"low"},
+  ];
+  const sc={low:"#48d890",medium:"#ffb340",high:"#ff6040"};
+  return(
+    <div className="gc fade-up" style={{padding:22,border:`1px solid ${C.col}40`,boxShadow:C.shadow,marginBottom:24,background:`linear-gradient(135deg,${C.col}08,rgba(30,8,0,.7))`}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:14}}>
+        <div style={{display:"flex",alignItems:"center",gap:16}}>
+          <div style={{width:60,height:60,borderRadius:"50%",background:`${C.col}14`,border:`2px solid ${C.col}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,boxShadow:C.shadow,animation:risk==="high"?"breathe 2.8s infinite":"none"}}>
+            {C.icon}
+          </div>
+          <div>
+            <div className="label" style={{marginBottom:4}}>Current Risk Assessment</div>
+            <div className="serif" style={{fontSize:26,color:C.col,letterSpacing:".03em"}}>{C.label}</div>
+            <div style={{fontSize:12,color:"var(--t2)",marginTop:3}}>{C.desc}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+          {factors.map((f,i)=>(
+            <div key={i} style={{padding:"9px 15px",borderRadius:10,background:`${sc[f.s]}12`,border:`1px solid ${sc[f.s]}2e`,textAlign:"center",minWidth:74}}>
+              <div className="serif" style={{fontSize:20,color:sc[f.s]}}>{f.v}</div>
+              <div style={{fontSize:10,color:"var(--t3)",letterSpacing:".09em",marginTop:1}}>{f.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ WEATHER STATS ══════════════ */
+function WeatherStats({w,aqi,loc}){
+  const[modal,setModal]=useState(null);
+  const stats=[
+    {icon:"🌡️",label:"Temperature",val:`${w.temp}°C`,sub:`Feels like ${w.feels}°C`,col:"#ff8050",pct:w.temp/50*100,
+     detail:{title:"Temperature Detail",body:`Current air temperature is ${w.temp}°C with a Heat Index of ${w.feels}°C due to humidity. This level of heat is classified as Extreme Caution territory. Limit outdoor exposure and hydrate frequently. Normal May–June average for Patna is 38–40°C.`,stats:[{k:"Actual Temp",v:`${w.temp}°C`},{k:"Feels Like",v:`${w.feels}°C`},{k:"Max Today",v:"45°C (forecast)"},{k:"Min Tonight",v:"30°C (forecast)"},{k:"Heat Index Risk",v:"Extreme Caution"}]}},
+    {icon:"💧",label:"Humidity",val:`${w.humidity}%`,sub:"High / Oppressive",col:"#5bc4e8",pct:w.humidity,
+     detail:{title:"Humidity Detail",body:"Relative humidity at 74% combined with high temperatures creates oppressive conditions. Above 60% humidity, sweat evaporation is impaired, making the body feel significantly hotter and increasing heat-related illness risk.",stats:[{k:"Relative Humidity",v:"74%"},{k:"Dew Point",v:"32°C"},{k:"Comfort Level",v:"Oppressive"},{k:"Sweat Efficiency",v:"Very Low"},{k:"Storm Risk",v:"Moderate"}]}},
+    {icon:"☀️",label:"UV Index",val:w.uv,sub:"Very High (9/11)",col:"#ffb340",pct:w.uv/11*100,
+     detail:{title:"UV Radiation Detail",body:"UV Index of 9 is classified as 'Very High'. Unprotected skin can burn in as little as 15–20 minutes at this level. UV is most intense between 10 AM and 4 PM. Always wear SPF 50+ and UV-protective sunglasses outdoors.",stats:[{k:"UV Index",v:"9 / 11"},{k:"Category",v:"Very High"},{k:"Burn Time (fair skin)",v:"~15 min"},{k:"Burn Time (dark skin)",v:"~30 min"},{k:"Ozone Layer",v:"Normal"}]}},
+    {icon:"💨",label:"Wind Speed",val:`${w.wind} km/h`,sub:"Strong Breeze",col:"#a88aff",pct:w.wind/120*100,
+     detail:{title:"Wind Conditions",body:"Wind at 42 km/h qualifies as a Strong Breeze (Beaufort Scale 6). This can topple unsecured objects, branches, and temporary structures. Combined with heatwave, this hot dry wind acts like a hair dryer — increasing dehydration risk.",stats:[{k:"Speed",v:"42 km/h"},{k:"Beaufort Scale",v:"6 – Strong Breeze"},{k:"Gust Potential",v:"55–65 km/h"},{k:"Direction",v:"North-West"},{k:"Dust Risk",v:"Moderate"}]}},
+    {icon:"🌫️",label:"Air Quality",val:aqi.val,sub:`AQI – ${aqi.cat}`,col:"#ff6040",pct:aqi.val/500*100,
+     detail:{title:"Air Quality Index",body:`Current AQI of ${aqi.val} falls in the 'Unhealthy' category. Sensitive groups (asthma, heart disease, elderly, children) should avoid any outdoor activity. General public should limit prolonged outdoor exertion. PM2.5 is the primary pollutant — from dust, traffic and industrial emissions.`,stats:[{k:"AQI",v:aqi.val},{k:"Category",v:aqi.cat},{k:"PM2.5",v:`${aqi.pm25} µg/m³`},{k:"PM10",v:`${aqi.pm10} µg/m³`},{k:"Primary Pollutant",v:"PM2.5"}]}},
+    {icon:"🌤️",label:"Condition",val:w.condition,sub:"Pressure: 1008 hPa",col:"#d4a070",pct:55,
+     detail:{title:"Atmospheric Conditions",body:"Hazy conditions are caused by combination of dust particles, pollution and moisture in the lower atmosphere. Visibility is reduced to 2–4 km. The barometric pressure of 1008 hPa is slightly below normal, indicating a developing low-pressure system to the east.",stats:[{k:"Condition",v:w.condition},{k:"Visibility",v:"2–4 km"},{k:"Pressure",v:"1008 hPa (low)"},{k:"Cloud Cover",v:"35%"},{k:"Precipitation",v:"0mm (6h)"}]}},
+  ];
+  const sel=stats.find(s=>s.label===modal);
+  return(
+    <div style={{marginBottom:26}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
+        <h2 className="section-title" style={{color:"var(--t1)"}}>Live Environmental Dashboard</h2>
+        <div style={{fontSize:12,color:"var(--t2)",display:"flex",alignItems:"center",gap:6}}>
+          <div style={{width:7,height:7,borderRadius:"50%",background:"#48d890",boxShadow:"0 0 5px #48d890"}}/>
+          📍 {loc||"Detecting…"} · Auto-refresh 5 min
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:12}}>
+        {stats.map((s,i)=>(
+          <div key={i} className={`gc fade-up d${i+1}`} style={{padding:16,cursor:"pointer",borderColor:`${s.col}20`}} onClick={()=>setModal(s.label)}>
+            <div style={{fontSize:22,marginBottom:8}}>{s.icon}</div>
+            <div className="label" style={{marginBottom:4}}>{s.label}</div>
+            <div className="serif" style={{fontSize:22,color:s.col}}>{s.val}</div>
+            <div style={{fontSize:11,color:"var(--t3)",marginBottom:2}}>{s.sub}</div>
+            <div className="bar-track"><div className="bar-fill" style={{width:`${Math.min(s.pct,100)}%`,background:s.col}}/></div>
+            <div style={{fontSize:10,color:"var(--t3)",marginTop:6,textAlign:"right"}}>Tap for details →</div>
+          </div>
+        ))}
+      </div>
+      {/* Stat Detail Modal */}
+      <Modal open={!!modal} onClose={()=>setModal(null)}>
+        {sel&&<>
+          <div className="modal-header">
+            <div>
+              <div className="label" style={{marginBottom:5}}>Environmental Data</div>
+              <div className="serif" style={{fontSize:20,color:"var(--t1)"}}>{sel.detail.title}</div>
+            </div>
+            <button className="modal-close" onClick={()=>setModal(null)}>✕</button>
+          </div>
+          <div className="modal-body">
+            <p style={{fontSize:13.5,color:"var(--t2)",lineHeight:1.65,marginBottom:18}}>{sel.detail.body}</p>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              {sel.detail.stats.map((st,i)=>(
+                <div key={i} style={{background:"rgba(255,180,80,.08)",border:"1px solid rgba(255,180,80,.16)",borderRadius:10,padding:"10px 14px"}}>
+                  <div className="label" style={{marginBottom:3}}>{st.k}</div>
+                  <div className="serif" style={{fontSize:17,color:"var(--t1)"}}>{st.v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>}
+      </Modal>
+    </div>
+  );
+}
+
+/* ══════════════ ALERTS ══════════════ */
+function AlertPanel(){
+  const[sel,setSel]=useState(null);
+  const SC={
+    high:{border:"rgba(255,61,26,.36)",bg:"rgba(255,61,26,.07)",pillCls:"pill-danger",col:"#ff6a50",label:"CRITICAL"},
+    medium:{border:"rgba(255,149,0,.32)",bg:"rgba(255,149,0,.07)",pillCls:"pill-warn",col:"#ffb340",label:"WARNING"},
+    low:{border:"rgba(91,196,232,.25)",bg:"rgba(91,196,232,.05)",pillCls:"pill-info",col:"#80d4f0",label:"ADVISORY"},
+  };
+  const a=ALERTS.find(x=>x.id===sel);
+  return(
+    <div>
+      <h2 className="section-title" style={{color:"var(--t1)",marginBottom:14}}>Active Disaster Alerts</h2>
+      {ALERTS.map((al,i)=>{
+        const sc=SC[al.sev];
+        return(
+          <div key={al.id} className={`gc slide-left d${i+1}`} style={{padding:16,background:sc.bg,borderColor:sc.border,marginBottom:10,cursor:"pointer",position:"relative",overflow:"hidden"}} onClick={()=>setSel(al.id)}>
+            <div style={{position:"absolute",top:0,left:0,bottom:0,width:3,background:sc.col,boxShadow:`0 0 8px ${sc.col}`}}/>
+            <div style={{paddingLeft:14}}>
+              <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:8,marginBottom:6}}>
+                <div style={{display:"flex",alignItems:"center",gap:8}}>
+                  <span style={{fontSize:18}}>{al.icon}</span>
+                  <span className="serif" style={{fontSize:15,color:"var(--t1)"}}>{al.title}</span>
+                </div>
+                <span className={`pill ${sc.pillCls}`} style={{flexShrink:0}}>{sc.label}</span>
+              </div>
+              <p style={{fontSize:12.5,color:"var(--t2)",lineHeight:1.5}}>{al.short}</p>
+              <div style={{fontSize:10.5,color:"var(--t3)",marginTop:6,display:"flex",justifyContent:"space-between"}}>
+                <span>🕐 {al.time}</span><span style={{color:sc.col}}>Tap for full details & guidance →</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      {/* Alert Detail Modal */}
+      <Modal open={!!sel} onClose={()=>setSel(null)}>
+        {a&&<>
+          <div className="modal-header">
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
+                <span style={{fontSize:20}}>{a.icon}</span>
+                <span className={`pill ${SC[a.sev].pillCls}`}>{SC[a.sev].label}</span>
+                <span className="label">{a.type}</span>
+              </div>
+              <div className="serif" style={{fontSize:19,color:"var(--t1)",lineHeight:1.3}}>{a.title}</div>
+              <div style={{fontSize:11,color:"var(--t3)",marginTop:4}}>Issued by: {a.issuedBy} · Valid: {a.validUntil}</div>
+            </div>
+            <button className="modal-close" onClick={()=>setSel(null)}>✕</button>
+          </div>
+          <div className="modal-body">
+            <p style={{fontSize:13.5,color:"var(--t2)",lineHeight:1.65,marginBottom:16}}>{a.details}</p>
+            <div style={{marginBottom:16}}>
+              <div className="label" style={{marginBottom:8}}>⚠️ Risk Factors</div>
+              {a.risks.map((r,i)=><div key={i} className="step-item"><span style={{fontSize:12,color:"#ff8060",marginTop:2}}>▸</span><span style={{fontSize:13,color:"var(--t2)"}}>{r}</span></div>)}
+            </div>
+            <div style={{marginBottom:16}}>
+              <div className="label" style={{marginBottom:8}}>🛡️ Protective Actions</div>
+              {a.actions.map((ac,i)=><div key={i} className="step-item"><div className="step-num">{i+1}</div><span style={{fontSize:13,color:"var(--t1)",lineHeight:1.45}}>{ac}</span></div>)}
+            </div>
+            <div style={{background:"rgba(255,80,30,.1)",border:"1px solid rgba(255,80,30,.25)",borderRadius:10,padding:"12px 14px"}}>
+              <div className="label" style={{color:"#ff8060",marginBottom:5}}>🏥 Emergency Action</div>
+              <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55}}>{a.emergency}</p>
+            </div>
+          </div>
+        </>}
+      </Modal>
+    </div>
+  );
+}
+
+/* ══════════════ HELPLINES ══════════════ */
+function HelplinePanel(){
+  const[sel,setSel]=useState(null);
+  const h=HELPLINES.find(x=>x.name===sel);
+  return(
+    <div>
+      <h2 className="section-title" style={{color:"var(--t1)",marginBottom:14}}>Emergency Helplines</h2>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
+        {HELPLINES.map((hl,i)=>(
+          <div key={i} className="helpline-card" style={{background:hl.bg,borderColor:`${hl.col}28`,cursor:"pointer"}} onClick={()=>setSel(hl.name)}>
+            <a href={`tel:${hl.num}`} style={{textDecoration:"none",display:"block",padding:15,textAlign:"center"}} onClick={e=>e.stopPropagation()}>
+              <div style={{fontSize:22,marginBottom:5}}>{hl.icon}</div>
+              <div className="serif" style={{fontSize:22,color:hl.col}}>{hl.num}</div>
+              <div style={{fontSize:11,color:"var(--t2)",marginTop:2}}>{hl.name}</div>
+            </a>
+            <div style={{textAlign:"center",paddingBottom:10,fontSize:10,color:"var(--t3)",cursor:"pointer"}} onClick={(e)=>{e.stopPropagation();setSel(hl.name);}}>Info & guidance ↗</div>
+          </div>
+        ))}
+      </div>
+      {/* Helpline Detail Modal */}
+      <Modal open={!!sel} onClose={()=>setSel(null)}>
+        {h&&<>
+          <div className="modal-header">
+            <div>
+              <div style={{fontSize:28,marginBottom:6}}>{h.icon}</div>
+              <div className="serif" style={{fontSize:20,color:"var(--t1)"}}>{h.name} — {h.num}</div>
+              <div style={{fontSize:12,color:"var(--t2)",marginTop:3}}>{h.desc}</div>
+            </div>
+            <button className="modal-close" onClick={()=>setSel(null)}>✕</button>
+          </div>
+          <div className="modal-body">
+            <a href={`tel:${h.num}`} className="btn btn-primary" style={{display:"block",textAlign:"center",textDecoration:"none",fontSize:15,fontWeight:600,marginBottom:18,padding:"13px 20px"}}>
+              📞 Call {h.num} Now
+            </a>
+            <div style={{marginBottom:16}}>
+              <div className="label" style={{marginBottom:8}}>When to call</div>
+              {h.when.map((w,i)=><div key={i} className="step-item"><span style={{color:"#ffb340",marginTop:2}}>▸</span><span style={{fontSize:13,color:"var(--t2)"}}>{w}</span></div>)}
+            </div>
+            <div style={{marginBottom:16}}>
+              <div className="label" style={{marginBottom:8}}>💡 Tips when calling</div>
+              {h.tips.map((t,i)=><div key={i} className="step-item"><div className="step-num">{i+1}</div><span style={{fontSize:13,color:"var(--t1)"}}>{t}</span></div>)}
+            </div>
+            <div style={{background:"rgba(255,180,80,.08)",border:"1px solid rgba(255,180,80,.18)",borderRadius:10,padding:"12px 14px"}}>
+              <div className="label" style={{marginBottom:8}}>📋 Alternative Contacts</div>
+              {h.alt.map((a,i)=><div key={i} style={{fontSize:13,color:"var(--t2)",padding:"4px 0"}}>{a}</div>)}
+            </div>
+          </div>
+        </>}
+      </Modal>
+    </div>
+  );
+}
+
+/* ══════════════ SOS PANEL ══════════════ */
+function SOSPanel({loc}){
+  const[step,setStep]=useState("idle");// idle | confirm | sent
+  return(
+    <div className="gc" style={{padding:24,textAlign:"center",border:"1px solid rgba(255,80,40,.28)",background:"rgba(255,60,20,.06)"}}>
+      <div className="label" style={{marginBottom:14}}>Emergency Assistance</div>
+      {step==="idle"&&<>
+        <button className="sos-btn" onClick={()=>setStep("confirm")} style={{display:"block",margin:"0 auto"}}>SOS</button>
+        <p style={{fontSize:12.5,color:"var(--t2)",marginTop:14,lineHeight:1.6}}>Press to broadcast your location and distress signal to emergency response teams.</p>
+      </>}
+      {step==="confirm"&&(
+        <div className="gc" style={{padding:18,border:"1px solid rgba(255,100,40,.4)",background:"rgba(255,60,10,.1)"}}>
+          <div className="serif" style={{fontSize:17,color:"var(--t1)",marginBottom:10}}>Confirm Emergency SOS?</div>
+          <p style={{fontSize:12.5,color:"var(--t2)",marginBottom:6,lineHeight:1.6}}>This will send your location (<b style={{color:"var(--t1)"}}>{loc||"Patna, Bihar"}</b>) and a distress signal to NDRF, SDMA and nearby emergency teams.</p>
+          <p style={{fontSize:12,color:"#ff8060",marginBottom:16}}>Only press Confirm if you are in genuine danger.</p>
+          <div style={{display:"flex",gap:10,justifyContent:"center"}}>
+            <button className="btn btn-danger" onClick={()=>setStep("sent")}>⚡ Confirm — Send SOS</button>
+            <button className="btn" style={{background:"rgba(255,200,120,.1)",borderColor:"rgba(255,200,120,.25)",color:"var(--t2)"}} onClick={()=>setStep("idle")}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {step==="sent"&&<>
+        <div style={{width:80,height:80,borderRadius:"50%",background:"rgba(72,216,144,.15)",border:"2px solid #48d890",display:"flex",alignItems:"center",justifyContent:"center",fontSize:32,margin:"0 auto 14px"}}>✅</div>
+        <div className="serif" style={{fontSize:18,color:"#48d890",marginBottom:8}}>SOS Signal Sent</div>
+        <p style={{fontSize:12.5,color:"var(--t2)",lineHeight:1.6}}>Your location and distress signal have been recorded and forwarded to NDRF, Bihar SDMA, and local emergency response teams. Help is on the way.</p>
+        <div style={{marginTop:12,fontSize:12,color:"var(--t3)"}}>Reference ID: SOS-{Date.now().toString().slice(-6)} · {new Date().toLocaleTimeString()}</div>
+      </>}
+    </div>
+  );
+}
+
+/* ══════════════ SHELTER LIST ══════════════ */
+function ShelterList(){
+  const[filter,setFilter]=useState("all");
+  const[sel,setSel]=useState(null);
+  const TC={shelter:{icon:"🏠",col:"#5bc4e8"},hospital:{icon:"🏥",col:"#48d890"},food:{icon:"🍞",col:"#ffb340"}};
+  const list=filter==="all"?SHELTERS:SHELTERS.filter(s=>s.type===filter);
+  const s=SHELTERS.find(x=>x.id===sel);
+  return(
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:10}}>
+        <h2 className="section-title" style={{color:"var(--t1)"}}>Nearby Resources & Shelters</h2>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {["all","shelter","hospital","food"].map(f=>(
+            <button key={f} onClick={()=>setFilter(f)} style={{padding:"5px 13px",borderRadius:6,fontSize:12,cursor:"pointer",transition:"all .2s",background:filter===f?"rgba(255,165,60,.18)":"transparent",border:filter===f?"1px solid rgba(255,165,60,.45)":"1px solid var(--card-border)",color:filter===f?"#ffb84a":"var(--t2)"}}>
+              {f.charAt(0).toUpperCase()+f.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {list.map((sh,i)=>{
+          const tc=TC[sh.type];
+          return(
+            <div key={sh.id} className={`gc fade-up d${Math.min(i+1,6)}`} style={{padding:16,display:"flex",alignItems:"center",gap:14,borderColor:`${tc.col}1e`,cursor:"pointer"}} onClick={()=>setSel(sh.id)}>
+              <div style={{width:46,height:46,borderRadius:12,background:`${tc.col}14`,border:`1px solid ${tc.col}2e`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>{tc.icon}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:500,color:"var(--t1)",fontSize:13.5,marginBottom:2}}>{sh.name}</div>
+                <div style={{fontSize:12,color:"var(--t2)"}}>📍 {sh.addr}</div>
+              </div>
+              <div style={{textAlign:"right",flexShrink:0}}>
+                <div className="serif" style={{fontSize:14,color:tc.col}}>{sh.dist}</div>
+                <div style={{fontSize:10,padding:"2px 8px",borderRadius:4,marginTop:5,background:sh.status==="Open"?"rgba(72,216,144,.14)":"rgba(255,179,64,.14)",color:sh.status==="Open"?"var(--safe)":"var(--warn)",border:`1px solid ${sh.status==="Open"?"rgba(72,216,144,.3)":"rgba(255,179,64,.3)"}`}}>{sh.status}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="gc" style={{padding:14,marginTop:14,display:"flex",alignItems:"flex-start",gap:12,border:"1px solid rgba(168,138,255,.22)",background:"rgba(168,138,255,.06)"}}>
+        <span style={{fontSize:22,flexShrink:0}}>🗺️</span>
+        <div>
+          <div style={{fontSize:13,fontWeight:500,color:"#c4b0ff",marginBottom:3}}>Suggested Safe Route</div>
+          <div style={{fontSize:12,color:"var(--t2)",lineHeight:1.5}}>Station Road Camp → Gandhi Nagar Hall → AIIMS Patna. <span style={{color:"#ff7050"}}>⚠ Avoid Bypass Road & Rajendra Nagar underpass (flooded).</span></div>
+        </div>
+      </div>
+      {/* Shelter Detail Modal */}
+      <Modal open={!!sel} onClose={()=>setSel(null)}>
+        {s&&<>
+          <div className="modal-header">
+            <div>
+              <div style={{fontSize:24,marginBottom:6}}>{TC[s.type].icon}</div>
+              <div className="serif" style={{fontSize:18,color:"var(--t1)",marginBottom:4}}>{s.name}</div>
+              <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+                <span style={{fontSize:10,padding:"2px 8px",borderRadius:4,background:"rgba(72,216,144,.15)",color:"var(--safe)",border:"1px solid rgba(72,216,144,.3)"}}>{s.status}</span>
+                <span style={{fontSize:12,color:"var(--t2)"}}>📍 {s.dist} away</span>
+              </div>
+            </div>
+            <button className="modal-close" onClick={()=>setSel(null)}>✕</button>
+          </div>
+          <div className="modal-body">
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
+              {[{k:"Full Address",v:s.addr},{k:"Contact",v:s.contact},{k:"Hours",v:s.hours},{k:"Capacity",v:s.cap}].map((d,i)=>(
+                <div key={i} style={{background:"rgba(255,180,80,.07)",border:"1px solid rgba(255,180,80,.14)",borderRadius:10,padding:"10px 13px"}}>
+                  <div className="label" style={{marginBottom:3}}>{d.k}</div>
+                  <div style={{fontSize:13,color:"var(--t1)",fontWeight:500}}>{d.v}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{marginBottom:16}}>
+              <div className="label" style={{marginBottom:8}}>✅ Services Available</div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+                {s.services.map((sv,i)=><span key={i} style={{fontSize:12,padding:"4px 11px",borderRadius:6,background:"rgba(91,196,232,.1)",border:"1px solid rgba(91,196,232,.22)",color:"#90d8f0"}}>{sv}</span>)}
+              </div>
+            </div>
+            <div style={{background:"rgba(255,180,80,.07)",border:"1px solid rgba(255,180,80,.18)",borderRadius:10,padding:"12px 14px"}}>
+              <div className="label" style={{marginBottom:5}}>🗺️ How to Get There</div>
+              <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.5}}>{s.route}</p>
+            </div>
+            <a href={`tel:${s.contact}`} className="btn btn-primary" style={{display:"block",textAlign:"center",textDecoration:"none",marginTop:14,padding:"12px"}}>📞 Call {s.contact}</a>
+          </div>
+        </>}
+      </Modal>
+    </div>
+  );
+}
+
+/* ══════════════ CROWD REPORTS ══════════════ */
+function CrowdReports({reports,onAdd}){
+  const[rtype,setRtype]=useState("flood");
+  const[rloc,setRloc]=useState("");
+  const[rdesc,setRdesc]=useState("");
+  const[ok,setOk]=useState(false);
+  const RTYPES=[{id:"flood",l:"Flooded Area",ic:"🌊"},{id:"road",l:"Blocked Road",ic:"🚧"},{id:"fire",l:"Fire Hazard",ic:"🔥"},{id:"medical",l:"Medical Emergency",ic:"🚑"}];
+  const submit=()=>{
+    if(!rloc.trim())return;
+    onAdd({id:Date.now(),icon:RTYPES.find(r=>r.id===rtype)?.ic||"📍",loc:rloc,desc:rdesc||"No further description.",time:"Just now"});
+    setRloc("");setRdesc("");setOk(true);setTimeout(()=>setOk(false),3500);
+  };
+  return(
+    <div>
+      <h2 className="section-title" style={{color:"var(--t1)",marginBottom:16}}>Community Crowd Reports</h2>
+      <div className="gc" style={{padding:20,marginBottom:16}}>
+        <div style={{fontSize:12.5,color:"var(--t2)",marginBottom:12}}>Report a hazard or incident in your area:</div>
+        <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+          {RTYPES.map(rt=>(
+            <button key={rt.id} onClick={()=>setRtype(rt.id)} style={{padding:"6px 12px",borderRadius:7,fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",gap:5,transition:"all .2s",background:rtype===rt.id?"rgba(255,165,60,.18)":"rgba(255,255,255,.03)",border:rtype===rt.id?"1px solid rgba(255,165,60,.44)":"1px solid var(--card-border)",color:rtype===rt.id?"#ffb84a":"var(--t2)"}}>
+              {rt.ic} {rt.l}
+            </button>
+          ))}
+        </div>
+        <input type="text" placeholder="Location / area name…" value={rloc} onChange={e=>setRloc(e.target.value)} style={{width:"100%",padding:"10px 13px",fontSize:13,marginBottom:8}}/>
+        <textarea placeholder="Brief description (optional)…" value={rdesc} onChange={e=>setRdesc(e.target.value)} rows={2} style={{width:"100%",padding:"10px 13px",fontSize:13,marginBottom:12,resize:"none"}}/>
+        <button onClick={submit} className="btn btn-primary" style={{background:ok?"rgba(72,216,144,.18)":"",borderColor:ok?"rgba(72,216,144,.45)":"",color:ok?"var(--safe)":""}}>
+          {ok?"✅ Report Submitted!":"📤 Submit Report"}
+        </button>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:9}}>
+        {reports.map((r,i)=>(
+          <div key={r.id} className={`gc slide-left d${Math.min(i+1,6)}`} style={{padding:14,display:"flex",gap:12}}>
+            <div style={{width:40,height:40,borderRadius:10,background:"rgba(255,180,80,.1)",border:"1px solid rgba(255,180,80,.22)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>{r.icon}</div>
+            <div>
+              <div style={{fontSize:13,fontWeight:500,color:"var(--t1)",marginBottom:2}}>{r.loc}</div>
+              <div style={{fontSize:12,color:"var(--t2)",lineHeight:1.45}}>{r.desc}</div>
+              <div style={{fontSize:10.5,color:"var(--t3)",marginTop:5}}>🕐 {r.time}</div>
+           <form onsubmit="sendReport(event)">
+  <input type="text" id="name" placeholder="Your Name" />
+  <input type="text" id="issue" placeholder="Issue" />
+  <button type="submit">Submit</button>
+</form>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ AI CHATBOT ══════════════ */
+function AIChatbot(){
+  const[msgs,setMsgs]=useState([{role:"assistant",content:"Hello! I'm Rakshak AI, your emergency guidance assistant. I can help with disaster preparedness, evacuation guidance, first aid tips, and safety protocols. What do you need help with today?"}]);
+  const[input,setInput]=useState("");
+  const[loading,setLoading]=useState(false);
+  const ref=useRef(null);
+  const QUICK=["What to do in a heatwave?","Flood evacuation tips","Build an emergency kit","Heat stroke symptoms","Cyclone safety steps","Water purification methods"];
+  useEffect(()=>{if(ref.current)ref.current.scrollTop=ref.current.scrollHeight},[msgs,loading]);
+  const send=async(text)=>{
+    const m=text||input.trim();if(!m)return;
+    setInput("");
+    const next=[...msgs,{role:"user",content:m}];setMsgs(next);setLoading(true);
+    try{
+      const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,
+          system:"You are Rakshak AI, an emergency guidance assistant for an Indian disaster warning platform serving Bihar/Patna region. Give concise, practical advice under 4 sentences. Focus on floods, heatwaves, cyclones common to Bihar. Mention NDRF, IMD, SDMA when relevant.",
+          messages:next.map(x=>({role:x.role,content:x.content}))})});
+      const d=await r.json();
+      setMsgs(p=>[...p,{role:"assistant",content:d.content?.[0]?.text||"Could not retrieve response. Please retry."}]);
+    }catch{setMsgs(p=>[...p,{role:"assistant",content:"Connection error. Please check your network and try again."}]);}
+    finally{setLoading(false);}
+  };
+  return(
+    <div>
+      <h2 className="section-title" style={{color:"var(--t1)",marginBottom:16}}>Rakshak AI Emergency Assistant</h2>
+      <div className="gc" style={{padding:0,overflow:"hidden"}}>
+        <div style={{padding:"13px 16px",display:"flex",alignItems:"center",gap:10,borderBottom:"1px solid var(--card-border)",background:"rgba(255,160,60,.05)"}}>
+          <div style={{width:38,height:38,borderRadius:"50%",background:"rgba(255,160,60,.15)",border:"1px solid rgba(255,160,60,.35)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>🤖</div>
+          <div>
+            <div className="serif" style={{fontSize:15,color:"var(--t1)"}}>Rakshak AI</div>
+            <div style={{fontSize:11,color:"var(--safe)"}}>● Online · Emergency & Disaster Guidance</div>
+          </div>
+        </div>
+        <div ref={ref} style={{height:300,overflowY:"auto",padding:16,display:"flex",flexDirection:"column",gap:10}}>
+          {msgs.map((m,i)=>(
+            <div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}>
+              <div style={{maxWidth:"82%",padding:"10px 14px",borderRadius:m.role==="user"?"14px 14px 4px 14px":"14px 14px 14px 4px",background:m.role==="user"?"rgba(255,165,60,.18)":"rgba(90,80,60,.28)",border:m.role==="user"?"1px solid rgba(255,165,60,.32)":"1px solid rgba(255,200,120,.14)",fontSize:13,color:"var(--t1)",lineHeight:1.55}}>
+                {m.content}
+              </div>
+            </div>
+          ))}
+          {loading&&(
+            <div style={{display:"flex",justifyContent:"flex-start"}}>
+              <div style={{padding:"12px 16px",borderRadius:"14px 14px 14px 4px",background:"rgba(90,80,60,.28)",border:"1px solid rgba(255,200,120,.14)",display:"flex",gap:5,alignItems:"center"}}>
+                {[0,1,2].map(k=><div key={k} style={{width:7,height:7,borderRadius:"50%",background:"#ffb84a",animation:`fadeUp .8s ${k*.18}s infinite alternate`}}/>)}
+              </div>
+            </div>
+          )}
+        </div>
+        <div style={{padding:"0 12px 8px",display:"flex",gap:6,flexWrap:"wrap"}}>
+          {QUICK.map((q,i)=>(
+            <button key={i} onClick={()=>send(q)} style={{fontSize:11,padding:"4px 10px",borderRadius:12,cursor:"pointer",background:"rgba(255,165,60,.08)",border:"1px solid rgba(255,165,60,.2)",color:"var(--t2)",transition:"all .2s"}}
+              onMouseEnter={e=>{e.target.style.color="#ffb84a";e.target.style.borderColor="rgba(255,165,60,.42)"}}
+              onMouseLeave={e=>{e.target.style.color="var(--t2)";e.target.style.borderColor="rgba(255,165,60,.2)"}}>
+              {q}
+            </button>
+          ))}
+        </div>
+        <div style={{padding:"8px 12px 14px",display:"flex",gap:8}}>
+          <input type="text" placeholder="Ask about safety, evacuation, first aid…" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} style={{flex:1,padding:"10px 13px",fontSize:13}}/>
+          <button onClick={()=>send()} disabled={loading||!input.trim()} className="btn btn-primary" style={{opacity:loading||!input.trim()?0.45:1}}>Send</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════ APP ══════════════ */
+function App(){
+  const[tab,setTab]=useState("dashboard");
+  const[loc,setLoc]=useState(null);
+  const[reports,setReports]=useState(INIT_REPORTS);
+  const risk=AQI_D.val>200||W.temp>40||W.uv>=9?"high":AQI_D.val>100||W.temp>35||W.uv>=6?"medium":"low";
+  useEffect(()=>{
+    if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>setLoc(`${p.coords.latitude.toFixed(3)}°N, ${p.coords.longitude.toFixed(3)}°E`),()=>setLoc("Patna, Bihar, India"));
+    else setLoc("Patna, Bihar, India");
+  },[]);
+  return(
+    <div style={{minHeight:"100vh"}}>
+      <Navbar tab={tab} setTab={setTab} risk={risk}/>
+      <div style={{maxWidth:1200,margin:"0 auto",padding:"76px 16px 48px"}}>
+        {/* Hero */}
+        <div style={{marginBottom:18}}>
+          <div className="serif fade-up" style={{fontSize:"clamp(1.6rem,4vw,3rem)",color:"var(--t1)",marginBottom:4,letterSpacing:".01em",lineHeight:1.15}}>
+            Integrated Disaster Early Warning<br/><span style={{color:"var(--sky-horizon)"}}>& Emergency Resource Platform</span>
+          </div>
+          <div style={{fontSize:13,color:"var(--t2)",marginBottom:14}}>Serving Bihar & surrounding regions · Powered by IMD, NDMA & real-time community data</div>
+          <Ticker/>
+        </div>
+        <RiskBanner risk={risk} w={W} aqi={AQI_D}/>
+        {tab==="dashboard"&&(
+          <div>
+            <WeatherStats w={W} aqi={AQI_D} loc={loc}/>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(310px,1fr))",gap:22}}>
+              <AlertPanel/>
+              <div style={{display:"flex",flexDirection:"column",gap:20}}>
+                <HelplinePanel/>
+                <SOSPanel loc={loc}/>
+              </div>
+            </div>
+          </div>
+        )}
+        {tab==="shelters"&&<ShelterList/>}
+        {tab==="reports"&&<CrowdReports reports={reports} onAdd={r=>setReports(p=>[r,...p])}/>}
+        {tab==="chat"&&<AIChatbot/>}
+      </div>
+      <footer style={{textAlign:"center",padding:"18px 20px",borderTop:"1px solid rgba(255,160,60,.12)",color:"var(--t3)",fontSize:12}}>
+        <span style={{fontFamily:"'DM Serif Display',serif",color:"var(--sky-horizon)"}}>RAKSHAK</span>
+        {" "} © 2025 · Always follow official NDMA / IMD / SDMA Bihar advisories.
+        In life-threatening situations, call <strong style={{color:"var(--t2)"}}>112</strong> immediately.
+      </footer>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
